@@ -1,0 +1,92 @@
+# Render Blueprint for AgentForge FastAPI Backend (free tier)
+# Deploy from repo root via Render Dashboard -> New -> Blueprint.
+# Supply all `sync: false` secrets securely in the Render dashboard.
+
+services:
+  - type: web
+    name: agentforge-api
+    runtime: docker
+    plan: free
+    region: oregon
+    rootDir: backend
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    healthCheckPath: /health
+    autoDeploy: true
+    envVars:
+      # Application runtime
+      - key: APP_NAME
+        value: AgentForge API
+      - key: APP_VERSION
+        value: 0.1.0
+      - key: APP_ENV
+        value: production
+      - key: DEV_AUTH_BYPASS
+        value: "false"
+      - key: LOG_LEVEL
+        value: INFO
+      # Set to your Vercel production origin, e.g. https://agentforge.vercel.app
+      - key: CORS_ORIGINS
+        sync: false
+
+      # Embeddings (384-dim local hashing works with no key; optional remote API)
+      - key: EMBEDDING_DIM
+        value: "384"
+      - key: EMBEDDING_API_URL
+        sync: false
+      - key: EMBEDDING_API_KEY
+        sync: false
+      - key: EMBEDDING_MODEL
+        value: text-embedding-3-small
+
+      # Supabase (Auth + Postgres + pgvector)
+      - key: SUPABASE_URL
+        sync: false
+      - key: SUPABASE_ANON_KEY
+        sync: false
+      - key: SUPABASE_SERVICE_ROLE_KEY
+        sync: false
+      - key: SUPABASE_JWT_SECRET
+        sync: false
+
+      # LLM Providers (keys supplied strictly in Render dashboard)
+      - key: GROQ_API_KEY
+        sync: false
+      - key: GROQ_BASE_URL
+        value: https://api.groq.com/openai/v1
+      - key: GROQ_MODEL
+        value: llama-3.1-8b-instant
+      - key: NIM_API_KEY
+        sync: false
+      - key: NIM_BASE_URL
+        value: https://integrate.api.nvidia.com/v1
+      - key: NIM_MODEL
+        value: meta/llama-3.1-70b-instruct
+      - key: ANTHROPIC_API_KEY
+        sync: false
+      - key: ANTHROPIC_BASE_URL
+        value: https://api.anthropic.com/v1
+      - key: ANTHROPIC_MODEL
+        value: claude-3-5-sonnet-latest
+      - key: LLM_TIMEOUT_SECONDS
+        value: "45"
+
+      # Observability (Langfuse — optional; graceful no-op if unset)
+      - key: LANGFUSE_PUBLIC_KEY
+        sync: false
+      - key: LANGFUSE_SECRET_KEY
+        sync: false
+      - key: LANGFUSE_HOST
+        value: https://cloud.langfuse.com
+
+      # Rate limiting
+      - key: ENABLE_RATE_LIMIT
+        value: "true"
+      - key: RATE_LIMIT_REQUESTS
+        value: "120"
+      - key: RATE_LIMIT_WINDOW_SECONDS
+        value: "60"
+
+      # Automation HMAC webhook signing secret (auto-generated on first deploy)
+      - key: AUTOMATION_WEBHOOK_SECRET
+        generateValue: true

@@ -131,7 +131,7 @@ export function Layout({ children }: LayoutProps) {
             <span className="text-sm text-zinc-400">Workspace</span>
           </div>
           <div className="flex items-center gap-2">
-            <span className="forge-badge font-mono">Stage 0</span>
+            <span className="forge-badge font-mono">v1.0</span>
           </div>
         </header>
 

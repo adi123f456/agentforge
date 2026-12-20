@@ -1,0 +1,212 @@
+%PDF-1.4
+%‚„œ”
+1 0 obj
+<< /Type /Catalog /Pages 2 0 R >>
+endobj
+2 0 obj
+<< /Type /Pages /Kids [5 0 R 7 0 R 9 0 R] /Count 3 >>
+endobj
+3 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>
+endobj
+4 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold >>
+endobj
+5 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents 6 0 R >>
+endobj
+6 0 obj
+<< /Length 1732 >>
+stream
+BT
+/F2 16 Tf
+1 0 0 1 54 740 Tm
+(ACME CLOUD - Q4 2026 ENTERPRISE SALES PLAYBOOK) Tj
+/F1 10 Tf
+1 0 0 1 54 717 Tm
+(Page 1 of 3 | Targets, Pricing Tiers & Ideal Customer Profile) Tj
+/F2 13 Tf
+1 0 0 1 54 694 Tm
+(1. Q4 Revenue Targets & KPIs) Tj
+/F1 10 Tf
+1 0 0 1 54 676 Tm
+(Total Q4 Net-New ARR Target: $4.2M \(+28% YoY over Q4 2025\).) Tj
+/F1 10 Tf
+1 0 0 1 54 662 Tm
+(Average Contract Value \(ACV\) Goal: $48,000 for Mid-Market and $145,000 for Enterprise.) Tj
+/F1 10 Tf
+1 0 0 1 54 648 Tm
+(Pipeline Coverage Requirement: 3.5x quota coverage by October 15, 2026.) Tj
+/F1 10 Tf
+1 0 0 1 54 634 Tm
+(Target Win Rate: 27% on qualified opportunities reaching technical evaluation.) Tj
+/F1 10 Tf
+1 0 0 1 54 620 Tm
+(Target Sales Cycle: 42 days \(Mid-Market\) and 85 days \(Enterprise\).) Tj
+/F2 13 Tf
+1 0 0 1 54 597 Tm
+(2. Packaging & Annual Pricing Tiers) Tj
+/F1 10 Tf
+1 0 0 1 54 579 Tm
+(Starter Plan: $499/month \(up to 5 seats, 100k indexed RAG chunks, community support\).) Tj
+/F1 10 Tf
+1 0 0 1 54 565 Tm
+(Growth Plan: $1,899/month \(up to 25 seats, 1M chunks, cost router, eval suite, email SLA\).) Tj
+/F1 10 Tf
+1 0 0 1 54 551 Tm
+(Enterprise Plan: Custom starting at $6,500/month \(unlimited seats, SSO/SAML, private VPC,) Tj
+/F1 10 Tf
+1 0 0 1 54 537 Tm
+(custom retention policies, HITL audit exports, and 99.95% uptime SLA\).) Tj
+/F2 13 Tf
+1 0 0 1 54 514 Tm
+(3. Ideal Customer Profile \(ICP\)) Tj
+/F1 10 Tf
+1 0 0 1 54 496 Tm
+(Primary verticals: B2B SaaS, FinTech, HealthTech, and Cloud Infrastructure teams.) Tj
+/F1 10 Tf
+1 0 0 1 54 482 Tm
+(Strongest buying signals: 50-1,000 employees, active LLM cost overrun pain, SOC 2) Tj
+/F1 10 Tf
+1 0 0 1 54 468 Tm
+(or GDPR compliance requirements, or VP of Engineering / Head of AI champion.) Tj
+ET
+endstream
+endobj
+7 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents 8 0 R >>
+endobj
+8 0 obj
+<< /Length 1786 >>
+stream
+BT
+/F2 16 Tf
+1 0 0 1 54 740 Tm
+(ACME CLOUD - Q4 2026 ENTERPRISE SALES PLAYBOOK) Tj
+/F1 10 Tf
+1 0 0 1 54 717 Tm
+(Page 2 of 3 | Lead Scoring Rubric & Qualification \(MEDDPICC\)) Tj
+/F2 13 Tf
+1 0 0 1 54 694 Tm
+(4. Automated Lead Scoring Thresholds) Tj
+/F1 10 Tf
+1 0 0 1 54 676 Tm
+(HOT Leads \(Score 75 - 100\): Assign to Account Executive within 15 minutes.) Tj
+/F1 10 Tf
+1 0 0 1 54 662 Tm
+(Typical profile: Director+ title, enterprise email domain, budget confirmed, urgent) Tj
+/F1 10 Tf
+1 0 0 1 54 648 Tm
+(timeline \(< 60 days\), or explicit interest in security, automation, or RAG workflows.) Tj
+/F1 10 Tf
+1 0 0 1 54 625 Tm
+(WARM Leads \(Score 45 - 74\): Route to SDR sequence and invite to bi-weekly live demo.) Tj
+/F1 10 Tf
+1 0 0 1 54 611 Tm
+(Typical profile: Senior IC or Manager evaluating alternatives with 3-6 month horizon.) Tj
+/F1 10 Tf
+1 0 0 1 54 588 Tm
+(COLD Leads \(Score 0 - 44\): Enroll in automated technical newsletter nurture track.) Tj
+/F1 10 Tf
+1 0 0 1 54 574 Tm
+(Typical profile: Personal email domain, student/researcher inquiry, or no clear project.) Tj
+/F2 13 Tf
+1 0 0 1 54 551 Tm
+(5. Discovery Questions & Objection Handling) Tj
+/F2 10 Tf
+1 0 0 1 54 533 Tm
+(Objection: 'We already call OpenAI directly.') Tj
+/F1 10 Tf
+1 0 0 1 54 519 Tm
+(Response: Highlight 45-65% average token spend reduction from semantic tier routing) Tj
+/F1 10 Tf
+1 0 0 1 54 505 Tm
+(plus zero vendor lock-in across Groq, NVIDIA NIM, and Anthropic Claude.) Tj
+/F2 10 Tf
+1 0 0 1 54 482 Tm
+(Objection: 'AI agents are too risky for customer-facing actions.') Tj
+/F1 10 Tf
+1 0 0 1 54 468 Tm
+(Response: Demonstrate Human-in-the-Loop \(HITL\) approval gates where risky tools) Tj
+/F1 10 Tf
+1 0 0 1 54 454 Tm
+(pause with persisted state until a reviewer approves, edits arguments, or rejects.) Tj
+ET
+endstream
+endobj
+9 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents 10 0 R >>
+endobj
+10 0 obj
+<< /Length 1635 >>
+stream
+BT
+/F2 16 Tf
+1 0 0 1 54 740 Tm
+(ACME CLOUD - Q4 2026 ENTERPRISE SALES PLAYBOOK) Tj
+/F1 10 Tf
+1 0 0 1 54 717 Tm
+(Page 3 of 3 | Discount Approval Matrix & Deal Desk Rules) Tj
+/F2 13 Tf
+1 0 0 1 54 694 Tm
+(6. Discount Approval Matrix \(HITL Escalation Required\)) Tj
+/F1 10 Tf
+1 0 0 1 54 676 Tm
+(0% to 10% discount: Account Executive self-approval allowed on annual prepay deals.) Tj
+/F1 10 Tf
+1 0 0 1 54 662 Tm
+(11% to 20% discount: Requires Regional Sales Director written approval.) Tj
+/F1 10 Tf
+1 0 0 1 54 648 Tm
+(21% to 30% discount: Requires VP of Sales AND Finance Deal Desk approval.) Tj
+/F1 10 Tf
+1 0 0 1 54 634 Tm
+(Above 30% discount: Strictly prohibited without CFO and CEO exception sign-off.) Tj
+/F2 13 Tf
+1 0 0 1 54 611 Tm
+(7. Multi-Year & Prepay Incentives) Tj
+/F1 10 Tf
+1 0 0 1 54 593 Tm
+(2-Year Agreement: Eligible for an extra 5% loyalty discount with annual upfront billing.) Tj
+/F1 10 Tf
+1 0 0 1 54 579 Tm
+(3-Year Agreement: Eligible for an extra 8% discount plus complimentary onboarding sprint.) Tj
+/F1 10 Tf
+1 0 0 1 54 565 Tm
+(Standard payment terms: Net 30. Net 60+ requires Finance Controller approval.) Tj
+/F2 13 Tf
+1 0 0 1 54 542 Tm
+(8. End-of-Quarter Hygiene & Handoff) Tj
+/F1 10 Tf
+1 0 0 1 54 524 Tm
+(All closed-won deals above $40,000 ACV must attach a completed security questionnaire,) Tj
+/F1 10 Tf
+1 0 0 1 54 510 Tm
+(signed order form, and Customer Success kickoff summary within 48 hours of booking.) Tj
+/F1 10 Tf
+1 0 0 1 54 496 Tm
+(Never promise unreleased roadmap dates in contracts or external emails without) Tj
+/F1 10 Tf
+1 0 0 1 54 482 Tm
+(VP of Product approval logged in the approval center.) Tj
+ET
+endstream
+endobj
+xref
+0 11
+0000000000 65535 f 
+0000000015 00000 n 
+0000000064 00000 n 
+0000000133 00000 n 
+0000000203 00000 n 
+0000000278 00000 n 
+0000000414 00000 n 
+0000002198 00000 n 
+0000002334 00000 n 
+0000004172 00000 n 
+0000004309 00000 n 
+trailer
+<< /Size 11 /Root 1 0 R >>
+startxref
+5997
+%%EOF

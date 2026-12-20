@@ -1,0 +1,112 @@
+name: agentforge
+
+services:
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: agentforge-backend
+    restart: unless-stopped
+    ports:
+      - "${BACKEND_PORT:-8000}:8000"
+    environment:
+      PORT: "8000"
+      APP_NAME: "${APP_NAME:-AgentForge API}"
+      APP_VERSION: "${APP_VERSION:-0.1.0}"
+      APP_ENV: "${APP_ENV:-development}"
+      DEV_AUTH_BYPASS: "${DEV_AUTH_BYPASS:-true}"
+      DEV_USER_ID: "${DEV_USER_ID:-00000000-0000-0000-0000-000000000001}"
+      DEV_USER_EMAIL: "${DEV_USER_EMAIL:-dev@agentforge.local}"
+      CORS_ORIGINS: "${CORS_ORIGINS:-http://localhost:5173,http://127.0.0.1:5173}"
+      EMBEDDING_DIM: "${EMBEDDING_DIM:-384}"
+      EMBEDDING_API_URL: "${EMBEDDING_API_URL:-}"
+      EMBEDDING_API_KEY: "${EMBEDDING_API_KEY:-}"
+      EMBEDDING_MODEL: "${EMBEDDING_MODEL:-text-embedding-3-small}"
+      SUPABASE_URL: "${SUPABASE_URL:-}"
+      SUPABASE_ANON_KEY: "${SUPABASE_ANON_KEY:-}"
+      SUPABASE_SERVICE_ROLE_KEY: "${SUPABASE_SERVICE_ROLE_KEY:-}"
+      SUPABASE_JWT_SECRET: "${SUPABASE_JWT_SECRET:-}"
+      GROQ_API_KEY: "${GROQ_API_KEY:-}"
+      GROQ_BASE_URL: "${GROQ_BASE_URL:-https://api.groq.com/openai/v1}"
+      GROQ_MODEL: "${GROQ_MODEL:-llama-3.1-8b-instant}"
+      NIM_API_KEY: "${NIM_API_KEY:-}"
+      NIM_BASE_URL: "${NIM_BASE_URL:-https://integrate.api.nvidia.com/v1}"
+      NIM_MODEL: "${NIM_MODEL:-meta/llama-3.1-70b-instruct}"
+      ANTHROPIC_API_KEY: "${ANTHROPIC_API_KEY:-}"
+      ANTHROPIC_BASE_URL: "${ANTHROPIC_BASE_URL:-https://api.anthropic.com/v1}"
+      ANTHROPIC_MODEL: "${ANTHROPIC_MODEL:-claude-3-5-sonnet-latest}"
+      LLM_TIMEOUT_SECONDS: "${LLM_TIMEOUT_SECONDS:-45}"
+      LANGFUSE_PUBLIC_KEY: "${LANGFUSE_PUBLIC_KEY:-}"
+      LANGFUSE_SECRET_KEY: "${LANGFUSE_SECRET_KEY:-}"
+      LANGFUSE_HOST: "${LANGFUSE_HOST:-https://cloud.langfuse.com}"
+      AUTOMATION_WEBHOOK_SECRET: "${AUTOMATION_WEBHOOK_SECRET:-}"
+      ENABLE_RATE_LIMIT: "${ENABLE_RATE_LIMIT:-true}"
+      RATE_LIMIT_REQUESTS: "${RATE_LIMIT_REQUESTS:-120}"
+      RATE_LIMIT_WINDOW_SECONDS: "${RATE_LIMIT_WINDOW_SECONDS:-60}"
+      LOG_LEVEL: "${LOG_LEVEL:-INFO}"
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "python",
+          "-c",
+          "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=4).read()",
+        ]
+      interval: 15s
+      timeout: 5s
+      start_period: 10s
+      retries: 3
+    networks:
+      - agentforge
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+      args:
+        # Leave empty so browser calls same-origin /api and Nginx proxies to backend
+        VITE_API_BASE_URL: "${VITE_API_BASE_URL:-}"
+    container_name: agentforge-frontend
+    restart: unless-stopped
+    ports:
+      - "${FRONTEND_PORT:-5173}:80"
+    depends_on:
+      backend:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1/nginx-health"]
+      interval: 30s
+      timeout: 5s
+      start_period: 5s
+      retries: 3
+    networks:
+      - agentforge
+
+  # Optional one-shot seed job:
+  #   docker compose --profile seed run --rm seed
+  seed:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    profiles: ["seed"]
+    working_dir: /app
+    volumes:
+      - ./scripts:/app/scripts:ro
+    environment:
+      APP_ENV: "${APP_ENV:-development}"
+      DEV_USER_ID: "${DEV_USER_ID:-00000000-0000-0000-0000-000000000001}"
+      DEV_USER_EMAIL: "${DEV_USER_EMAIL:-dev@agentforge.local}"
+      EMBEDDING_DIM: "${EMBEDDING_DIM:-384}"
+      EMBEDDING_API_URL: "${EMBEDDING_API_URL:-}"
+      EMBEDDING_API_KEY: "${EMBEDDING_API_KEY:-}"
+      EMBEDDING_MODEL: "${EMBEDDING_MODEL:-text-embedding-3-small}"
+      SUPABASE_URL: "${SUPABASE_URL:-}"
+      SUPABASE_ANON_KEY: "${SUPABASE_ANON_KEY:-}"
+      SUPABASE_SERVICE_ROLE_KEY: "${SUPABASE_SERVICE_ROLE_KEY:-}"
+    command: ["python", "/app/scripts/seed.py"]
+    networks:
+      - agentforge
+
+networks:
+  agentforge:
+    driver: bridge
