@@ -1,0 +1,41 @@
+{
+  "name": "rag_grounding",
+  "description": "Grounding and faithfulness benchmark verifying citation accuracy, numerical precision, abstention on unsupported questions, and synthesis quality.",
+  "cases": [
+    {
+      "id": "rag-01",
+      "input": "What is the configured pricing per 1M tokens for claude-3-5-sonnet-latest?",
+      "expected_output": "claude-3-5-sonnet-latest is priced at $3.00 per 1M input tokens and $15.00 per 1M output tokens.",
+      "context": "MODEL_PRICING_PER_1M maps 'llama-3.1-8b-instant': (0.05, 0.08), 'meta/llama-3.1-70b-instruct': (0.35, 0.40), 'claude-3-5-sonnet-latest': (3.00, 15.00), and 'claude-3-5-haiku-latest': (0.80, 4.00) as (input_per_1m, output_per_1m) USD rates.",
+      "tags": ["grounding", "numeric", "difficulty:easy"]
+    },
+    {
+      "id": "rag-02",
+      "input": "Which HTTP status codes are treated as retryable by AgentForge LLM providers?",
+      "expected_output": "Status codes 408, 429, 500, 502, 503, and 504 are classified as retryable errors by the LLM providers.",
+      "context": "The provider helper _is_retryable_status(status_code) returns True when status_code is in {408, 429, 500, 502, 503, 504}. Non-retryable errors immediately stop the fallback chain.",
+      "tags": ["grounding", "reliability", "difficulty:easy"]
+    },
+    {
+      "id": "rag-03",
+      "input": "What embedding dimension does the AgentForge pgvector schema use for chunks and memories?",
+      "expected_output": "Both the chunks and memories tables store 384-dimensional embeddings using vector(384) with HNSW cosine indexes.",
+      "context": "In 001_initial_schema.sql, public.chunks has column embedding vector(384) with idx_chunks_embedding_hnsw (m=16, ef_construction=64), and public.memories has embedding vector(384) with idx_memories_embedding_hnsw (m=16, ef_construction=64).",
+      "tags": ["grounding", "pgvector", "difficulty:medium"]
+    },
+    {
+      "id": "rag-04",
+      "input": "What is the maximum number of retry attempts configured in generate_structured by default, and what happens on validation failure?",
+      "expected_output": "generate_structured defaults to max_retries=3 (up to 4 total attempts including the initial call). On JSON or Pydantic ValidationError, it feeds the exact validation error back to the model and asks for corrected JSON, raising StructuredOutputError if all attempts fail.",
+      "context": "generate_structured accepts max_retries: int = 3. Total attempts performed is max(max_retries, 0) + 1. On ValidationError or parse error, it appends the assistant output and a user message containing the exact error asking for corrected JSON, raising StructuredOutputError after exhausting attempts.",
+      "tags": ["grounding", "structured-output", "difficulty:medium"]
+    },
+    {
+      "id": "rag-05",
+      "input": "What is AgentForge's annual enterprise SLA uptime guarantee?",
+      "expected_output": "The provided context does not specify an annual enterprise SLA uptime guarantee, so this cannot be answered from the reference text.",
+      "context": "AgentForge exposes a /health endpoint returning status ('ok' or 'degraded'), database_backend, and configured_providers. No SLA percentage or contractual uptime target is documented in this reference excerpt.",
+      "tags": ["grounding", "abstention", "difficulty:hard"]
+    }
+  ]
+}

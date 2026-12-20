@@ -1,0 +1,48 @@
+{
+  "name": "agentforge_core",
+  "description": "Core evaluation suite covering AgentForge architecture: hybrid RAG, ReAct tool execution, cost routing, HITL approvals, observability, and idempotent automations.",
+  "cases": [
+    {
+      "id": "core-01",
+      "input": "How does AgentForge retrieve relevant document chunks for RAG queries?",
+      "expected_output": "AgentForge performs hybrid search combining pgvector HNSW cosine similarity and PostgreSQL full-text keyword search, fusing both rankings with Reciprocal Rank Fusion (RRF) using k=60.",
+      "context": "The chunks table stores content with a generated English tsvector column (GIN indexed) and a 384-dimensional vector embedding (HNSW cosine indexed). The match_chunks_hybrid RPC computes vector_matches and keyword_matches and combines them with Reciprocal Rank Fusion (1 / (rrf_k + rank)) with default rrf_k=60.",
+      "tags": ["rag", "retrieval", "difficulty:easy"]
+    },
+    {
+      "id": "core-02",
+      "input": "Which three model tiers exist in AgentForge and which providers back them?",
+      "expected_output": "AgentForge defines three logical tiers: small backed by Groq for fast low-cost tasks, mid backed by NVIDIA NIM for balanced workloads, and large backed by Anthropic Claude for complex reasoning.",
+      "context": "ModelTier defines SMALL='small' (Groq), MID='mid' (NVIDIA NIM), and LARGE='large' (Anthropic Claude). The unified LLMClient facade routes LLMRequest instances across these tiers with fallback chains.",
+      "tags": ["router", "llm", "difficulty:easy"]
+    },
+    {
+      "id": "core-03",
+      "input": "When is unauthenticated access allowed on protected AgentForge API endpoints?",
+      "expected_output": "All protected endpoints require a valid Supabase Bearer JWT and fail closed with HTTP 401. Local unauthenticated access is only permitted when both APP_ENV=development and DEV_AUTH_BYPASS=true are explicitly set.",
+      "context": "get_current_user verifies Authorization: Bearer <jwt> using HS256 signature validation or Supabase /auth/v1/user introspection. Unauthenticated requests return HTTP 401 unless BOTH settings.APP_ENV == 'development' and settings.DEV_AUTH_BYPASS is true.",
+      "tags": ["security", "auth", "difficulty:medium"]
+    },
+    {
+      "id": "core-04",
+      "input": "How does Human-in-the-Loop (HITL) approval control high-impact ReAct tool calls?",
+      "expected_output": "When a tool has requires_approval=True, the agent pauses execution, persists an ApprovalRecord with status pending and paused_state, and waits for a reviewer to approve, reject, or edit the tool arguments before resuming.",
+      "context": "ToolDefinition includes a requires_approval boolean flag. The approvals table tracks tool_name, tool_args, reason, status (pending, approved, rejected, edited), paused_state, edited_args, reviewer_note, and resolved_at.",
+      "tags": ["hitl", "react", "difficulty:medium"]
+    },
+    {
+      "id": "core-05",
+      "input": "How does AgentForge prevent duplicate execution of webhook-triggered automations?",
+      "expected_output": "Each automation run enforces a unique idempotency_key column in automation_runs. Duplicate webhook triggers with the same key raise DuplicateRecordError instead of creating a second run.",
+      "context": "The automation_runs table defines idempotency_key TEXT NOT NULL UNIQUE, alongside retry_count and max_retries. InMemoryDatabase enforces the same unique constraint on automation_runs.idempotency_key and raises DuplicateRecordError on collisions.",
+      "tags": ["automations", "idempotency", "difficulty:medium"]
+    },
+    {
+      "id": "core-06",
+      "input": "Explain how AgentForge enforces per-user data isolation across both Supabase and in-memory database modes.",
+      "expected_output": "In Supabase PostgreSQL, Row Level Security (RLS) policies on all domain tables restrict SELECT, INSERT, UPDATE, and DELETE to rows where auth.uid() = user_id (or id on users). In InMemoryDatabase, every insert, get, list, update, delete, and search method checks ownership against user_id before returning or mutating rows.",
+      "context": "001_initial_schema.sql enables RLS on users, documents, chunks, conversations, memories, approvals, traces, eval_runs, automations, automation_runs, and leads with auth.uid() = user_id policies. InMemoryDatabase mirrors RLS semantics via _is_owned(table, record, user_id) on every operation.",
+      "tags": ["database", "security", "rls", "difficulty:hard"]
+    }
+  ]
+}
