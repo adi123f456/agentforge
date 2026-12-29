@@ -12,12 +12,12 @@ import {
   Brain,
   CheckCircle2,
   Clock,
-  Loader2,
   RefreshCw,
   Search,
   ShieldCheck,
 } from 'lucide-react';
 import { api } from '../lib/api';
+import { EmptyState, LoadingState, StatusBanner } from '../components/StatusBanner';
 import { ApprovalCard } from '../components/approvals/ApprovalCard';
 import { MemoryExplorer } from '../components/approvals/MemoryExplorer';
 import type {
@@ -52,7 +52,7 @@ export function ApprovalsPage() {
 
   const [loading, setLoading] = useState(false);
   const [busyId, setBusyId] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<unknown>(null);
   const [notice, setNotice] = useState<string | null>(null);
 
   const loadApprovals = useCallback(async (tab: StatusTab) => {
@@ -73,7 +73,7 @@ export function ApprovalsPage() {
       setAllCounts(counts);
       setApprovals(tab === 'all' ? res.items : res.items.filter((item) => item.status === tab));
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to load HITL approvals.');
+      setError(err);
     } finally {
       setLoading(false);
     }
@@ -96,7 +96,7 @@ export function ApprovalsPage() {
       );
       await loadApprovals(statusTab);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to submit approval decision.');
+      setError(err);
     } finally {
       setBusyId(null);
     }
@@ -249,10 +249,8 @@ export function ApprovalsPage() {
             </div>
           </section>
 
-          {error && (
-            <div className="rounded-lg border border-rose-500/30 bg-rose-500/10 px-4 py-3 text-sm text-rose-300">
-              {error}
-            </div>
+          {error !== null && (
+            <StatusBanner error={error} onRetry={() => void loadApprovals(statusTab)} />
           )}
 
           {notice && (
@@ -264,20 +262,13 @@ export function ApprovalsPage() {
           {/* Approval Cards List */}
           <section className="space-y-4">
             {loading && approvals.length === 0 ? (
-              <div className="forge-card flex items-center justify-center gap-2 py-16 text-sm text-zinc-400">
-                <Loader2 className="h-4 w-4 animate-spin text-accent" />
-                Loading approval queue...
-              </div>
+              <LoadingState label="Loading approval queue..." />
             ) : filteredApprovals.length === 0 ? (
-              <div className="forge-card flex flex-col items-center justify-center gap-2 py-16 text-center">
-                <ShieldCheck className="h-9 w-9 text-zinc-600" />
-                <p className="text-sm font-medium text-zinc-300">
-                  No {statusTab === 'all' ? '' : `${statusTab} `}approvals
-                </p>
-                <p className="max-w-sm text-xs text-zinc-500">
-                  When a ReAct agent attempts a high-impact tool call, it pauses here for human review before continuing.
-                </p>
-              </div>
+              <EmptyState
+                icon={ShieldCheck}
+                title={`No ${statusTab === 'all' ? '' : `${statusTab} `}approvals`}
+                description="When a ReAct agent attempts a high-impact tool call, it pauses here for human review before continuing."
+              />
             ) : (
               filteredApprovals.map((approval) => (
                 <ApprovalCard

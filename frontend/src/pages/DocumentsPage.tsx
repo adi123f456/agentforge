@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useState } from 'react';
 import { FileText, RefreshCw, ShieldCheck } from 'lucide-react';
-import { api, ApiClientError } from '../lib/api';
+import { api } from '../lib/api';
 import type { Citation, DocumentResponse, PaginatedResponse } from '../types/api';
+import { StatusBanner } from '../components/StatusBanner';
 import { ChunkViewerDrawer } from '../components/rag/ChunkViewerDrawer';
 import { DocumentLibrary } from '../components/rag/DocumentLibrary';
 import { DocumentUploadZone } from '../components/rag/DocumentUploadZone';
@@ -10,7 +11,7 @@ import { RagChatPanel } from '../components/rag/RagChatPanel';
 export function DocumentsPage() {
   const [documents, setDocuments] = useState<DocumentResponse[]>([]);
   const [loading, setLoading] = useState(true);
-  const [loadError, setLoadError] = useState<string | null>(null);
+  const [loadError, setLoadError] = useState<unknown>(null);
   const [selectedDocIds, setSelectedDocIds] = useState<string[]>([]);
   const [inspectDoc, setInspectDoc] = useState<DocumentResponse | null>(null);
   const [highlightChunkId, setHighlightChunkId] = useState<string | null>(null);
@@ -26,11 +27,7 @@ export function DocumentsPage() {
       setDocuments(res.items);
     } catch (err: unknown) {
       if (signal?.aborted) return;
-      if (err instanceof ApiClientError) {
-        setLoadError(err.message);
-      } else {
-        setLoadError(err instanceof Error ? err.message : 'Unable to fetch documents.');
-      }
+      setLoadError(err);
     } finally {
       if (!signal?.aborted) {
         setLoading(false);
@@ -120,16 +117,14 @@ export function DocumentsPage() {
         </div>
       </header>
 
-      {loadError && (
-        <div className="rounded-xl border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm text-red-300">
-          {loadError}
-        </div>
+      {loadError !== null && (
+        <StatusBanner error={loadError} onRetry={() => void fetchDocuments()} />
       )}
 
       {/* Main Split Workspace */}
-      <div className="grid gap-6 xl:grid-cols-12">
+      <div className="grid gap-6 lg:grid-cols-12">
         {/* Left Column: Upload & Document Library */}
-        <section className="space-y-5 xl:col-span-5">
+        <section className="min-w-0 space-y-5 lg:col-span-5">
           <DocumentUploadZone onUploaded={handleUploaded} />
 
           <div className="space-y-3">
@@ -154,7 +149,7 @@ export function DocumentsPage() {
         </section>
 
         {/* Right Column: Interactive RAG Chat */}
-        <section className="xl:col-span-7">
+        <section className="min-w-0 lg:col-span-7">
           <RagChatPanel
             selectedDocIds={selectedDocIds}
             totalDocuments={documents.length}

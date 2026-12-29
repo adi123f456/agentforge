@@ -44,11 +44,11 @@ class Settings(BaseSettings):
     # LLM providers (free-tier defaults, keys supplied strictly via .env)
     GROQ_API_KEY: str = ""
     GROQ_BASE_URL: str = "https://api.groq.com/openai/v1"
-    GROQ_MODEL: str = "llama-3.1-8b-instant"
+    GROQ_MODEL: str = "openai/gpt-oss-20b"
 
     NIM_API_KEY: str = ""
     NIM_BASE_URL: str = "https://integrate.api.nvidia.com/v1"
-    NIM_MODEL: str = "meta/llama-3.1-70b-instruct"
+    NIM_MODEL: str = "nvidia/nemotron-3.5-lightning-30b-a3b"
 
     ANTHROPIC_API_KEY: str = ""
     ANTHROPIC_BASE_URL: str = "https://api.anthropic.com/v1"

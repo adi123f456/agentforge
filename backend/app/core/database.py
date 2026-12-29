@@ -395,7 +395,16 @@ class SupabaseDatabase(DatabaseBackend):
 
     def _raise_for_status(self, response: httpx.Response, table: str) -> None:
         if response.status_code == 409:
-            raise DuplicateRecordError(f"Unique constraint violation in {table}: {response.text}")
+            try:
+                body = response.json()
+                pg_code = str(body.get("code") or "")
+            except Exception:
+                pg_code = ""
+            if pg_code == "23505" or "23505" in response.text:
+                raise DuplicateRecordError(f"Unique constraint violation in {table}: {response.text}")
+            raise DatabaseError(
+                f"Conflict error (409) on table {table!r}: {response.text}"
+            )
         if response.status_code >= 400:
             raise DatabaseError(
                 f"Supabase error ({response.status_code}) on table {table!r}: {response.text}"
@@ -519,6 +528,7 @@ class SupabaseDatabase(DatabaseBackend):
                 "query_embedding": query_embedding,
                 "match_count": top_k,
                 "p_memory_type": (filters or {}).get("memory_type"),
+                "p_user_id": user_id,
             }
             async with httpx.AsyncClient(timeout=self._timeout) as client:
                 response = await client.post(
@@ -530,12 +540,19 @@ class SupabaseDatabase(DatabaseBackend):
             rows = list(response.json())
             for row in rows:
                 row["score"] = row.get("similarity", 0.0)
+                row.setdefault("user_id", user_id)
             return rows
 
         candidates = await self.list(table, user_id, filters=filters, limit=500)
         scored: list[tuple[float, dict[str, Any]]] = []
         for rec in candidates:
             emb = rec.get(embedding_field)
+            if isinstance(emb, str) and emb.startswith("["):
+                try:
+                    import json as _json
+                    emb = _json.loads(emb)
+                except Exception:
+                    emb = None
             if isinstance(emb, list) and emb:
                 scored.append((_cosine_similarity(query_embedding, emb), rec))
         scored.sort(key=lambda pair: pair[0], reverse=True)
@@ -554,15 +571,22 @@ class SupabaseDatabase(DatabaseBackend):
         filters: dict[str, Any] | None = None,
         text_field: str = "content",
     ) -> list[dict[str, Any]]:
+        tokens = _tokenize(query)
+        if not tokens:
+            return []
         params: dict[str, str] = {
             self._owner_field(table): f"eq.{user_id}",
-            text_field: f"ilike.*{query.strip()}*",
-            "limit": str(top_k),
+            "limit": str(max(top_k * 4, 25)),
             "select": "*",
         }
+        or_clauses = ",".join(f"{text_field}.ilike.*{tok}*" for tok in tokens[:8])
+        params["or"] = f"({or_clauses})"
         if filters:
             for key, value in filters.items():
-                if not isinstance(value, (list, tuple, set)):
+                if isinstance(value, (list, tuple, set)):
+                    joined = ",".join(str(v) for v in value)
+                    params[key] = f"in.({joined})"
+                else:
                     params[key] = f"eq.{value}"
         async with httpx.AsyncClient(timeout=self._timeout) as client:
             response = await client.get(
@@ -571,10 +595,10 @@ class SupabaseDatabase(DatabaseBackend):
                 params=params,
             )
         self._raise_for_status(response, table)
-        tokens = _tokenize(query)
         rows = list(response.json())
         for row in rows:
             row["score"] = round(_keyword_score(tokens, str(row.get(text_field) or "")), 6)
+        rows = [r for r in rows if r["score"] > 0.0]
         rows.sort(key=lambda r: r["score"], reverse=True)
         return rows[:top_k]
 
@@ -601,6 +625,7 @@ class SupabaseDatabase(DatabaseBackend):
                 "match_count": top_k,
                 "p_document_ids": doc_ids,
                 "rrf_k": rrf_k,
+                "p_user_id": user_id,
             }
             async with httpx.AsyncClient(timeout=self._timeout) as client:
                 response = await client.post(
@@ -609,7 +634,10 @@ class SupabaseDatabase(DatabaseBackend):
                     json=payload,
                 )
             self._raise_for_status(response, table)
-            return list(response.json())
+            rows = list(response.json())
+            for row in rows:
+                row.setdefault("user_id", user_id)
+            return rows
 
         return await super().hybrid_search(
             table,

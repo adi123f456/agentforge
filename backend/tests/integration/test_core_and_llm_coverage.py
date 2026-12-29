@@ -241,7 +241,7 @@ class TestDatabaseBackends:
             if request.method == "POST" and path.endswith("/items"):
                 body = json.loads(request.content.decode("utf-8"))
                 if body.get("id") == "conflict":
-                    return httpx.Response(409, text="duplicate")
+                    return httpx.Response(409, json={"code": "23505", "message": "duplicate"})
                 if body.get("id") == "boom":
                     return httpx.Response(500, text="server error")
                 return httpx.Response(201, json=[{**body, "id": body.get("id", "sb-1")}])

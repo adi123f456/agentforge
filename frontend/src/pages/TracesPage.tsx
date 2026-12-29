@@ -1,13 +1,14 @@
 import { useCallback, useEffect, useState } from 'react';
 import {
   Activity,
-  AlertCircle,
   CheckCircle2,
   ChevronLeft,
   ChevronRight,
   Layers,
+  Loader2,
 } from 'lucide-react';
 import { api } from '../lib/api';
+import { EmptyState, StatusBanner } from '../components/StatusBanner';
 import type {
   PaginatedResponse,
   TraceRecord,
@@ -74,7 +75,7 @@ export function TracesPage() {
   const [health, setHealth] = useState<ObservabilityHealth | null>(null);
   const [selectedTrace, setSelectedTrace] = useState<TraceRecord | null>(null);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<unknown>(null);
   const [reloadKey, setReloadKey] = useState(0);
 
   const loadHealth = useCallback(async (signal?: AbortSignal) => {
@@ -117,7 +118,7 @@ export function TracesPage() {
       })
       .catch((err: unknown) => {
         if (controller.signal.aborted) return;
-        setError(err instanceof Error ? err.message : 'Failed to load traces');
+        setError(err);
       })
       .finally(() => {
         if (!controller.signal.aborted) setLoading(false);
@@ -186,11 +187,8 @@ export function TracesPage() {
         onRefresh={() => setReloadKey((k) => k + 1)}
       />
 
-      {error && (
-        <div className="flex items-center gap-2.5 rounded-xl border border-rose-500/30 bg-rose-500/10 px-4 py-3 text-sm text-rose-200">
-          <AlertCircle className="h-4 w-4 shrink-0 text-rose-400" />
-          <span>{error}</span>
-        </div>
+      {error !== null && (
+        <StatusBanner error={error} onRetry={() => setReloadKey((k) => k + 1)} />
       )}
 
       <section className="forge-card overflow-hidden">
@@ -211,18 +209,22 @@ export function TracesPage() {
             <tbody className="divide-y divide-zinc-800/70">
               {loading && traces.length === 0 ? (
                 <tr>
-                  <td colSpan={8} className="px-4 py-12 text-center text-sm text-zinc-500">
-                    Loading traces...
+                  <td colSpan={8} className="px-4 py-12 text-center text-sm text-zinc-400">
+                    <span className="inline-flex items-center gap-2">
+                      <Loader2 className="h-4 w-4 animate-spin text-accent" />
+                      Loading traces...
+                    </span>
                   </td>
                 </tr>
               ) : traces.length === 0 ? (
                 <tr>
-                  <td colSpan={8} className="px-4 py-12 text-center">
-                    <Activity className="mx-auto h-6 w-6 text-zinc-600" />
-                    <p className="mt-2 text-sm font-medium text-zinc-300">No traces found</p>
-                    <p className="mt-1 text-xs text-zinc-500">
-                      Run an agent, RAG query, or adjust your active filters to see traces here.
-                    </p>
+                  <td colSpan={8} className="p-4">
+                    <EmptyState
+                      icon={Activity}
+                      title="No traces found"
+                      description="Run an agent, RAG query, or adjust your active filters to see traces here."
+                      className="border-0 bg-transparent shadow-none"
+                    />
                   </td>
                 </tr>
               ) : (
@@ -296,7 +298,7 @@ export function TracesPage() {
         </div>
 
         {/* Pagination footer */}
-        <div className="flex items-center justify-between border-t border-zinc-800/80 bg-surface-900/70 px-4 py-3 text-xs text-zinc-400">
+        <div className="flex flex-col gap-2 border-t border-zinc-800/80 bg-surface-900/70 px-4 py-3 text-xs text-zinc-400 sm:flex-row sm:items-center sm:justify-between">
           <span>
             Showing <span className="font-mono text-zinc-200">{pageStart}</span>–
             <span className="font-mono text-zinc-200">{pageEnd}</span> of{' '}

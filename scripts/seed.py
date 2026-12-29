@@ -370,6 +370,41 @@ def _build_traces(user_id: str) -> list[dict[str, Any]]:
     return [t.model_dump(mode="json") for t in traces]
 
 
+async def _ensure_supabase_auth_user(user_id: str, user_email: str) -> None:
+    """Create the seed user in Supabase `auth.users` via Admin API if missing."""
+    settings = get_settings()
+    if not (settings.SUPABASE_URL and settings.SUPABASE_SERVICE_ROLE_KEY):
+        return
+    import httpx
+
+    headers = {
+        "apikey": settings.SUPABASE_SERVICE_ROLE_KEY,
+        "Authorization": f"Bearer {settings.SUPABASE_SERVICE_ROLE_KEY}",
+        "Content-Type": "application/json",
+    }
+    async with httpx.AsyncClient(timeout=15.0) as client:
+        resp = await client.get(
+            f"{settings.SUPABASE_URL}/auth/v1/admin/users/{user_id}",
+            headers=headers,
+        )
+        if resp.status_code == 200:
+            return
+        create_resp = await client.post(
+            f"{settings.SUPABASE_URL}/auth/v1/admin/users",
+            headers=headers,
+            json={
+                "id": user_id,
+                "email": user_email,
+                "email_confirm": True,
+                "user_metadata": {"display_name": "AgentForge Demo Admin"},
+            },
+        )
+        if create_resp.status_code not in (200, 201, 409, 422):
+            raise DatabaseError(
+                f"Failed to ensure Supabase auth.users record ({create_resp.status_code}): {create_resp.text}"
+            )
+
+
 async def seed_all(
     *,
     db: DatabaseBackend,
@@ -380,6 +415,9 @@ async def seed_all(
     stats: dict[str, int] = {}
     doc_summaries: list[dict[str, Any]] = []
     embedding_dims: set[int] = set()
+
+    if db.name == "supabase":
+        await _ensure_supabase_auth_user(user_id, user_email)
 
     # 1. User profile
     await _safe_insert(

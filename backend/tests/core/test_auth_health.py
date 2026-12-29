@@ -13,6 +13,7 @@ from fastapi.testclient import TestClient
 
 from app.core.auth import verify_hs256_jwt
 from app.core.config import Settings, get_settings
+from app.core.database import reset_db
 from app.main import create_app
 
 
@@ -49,16 +50,24 @@ def test_verify_hs256_jwt_valid_and_expired() -> None:
         verify_hs256_jwt(token, "wrong-secret")
 
 
-def test_health_endpoint() -> None:
+def test_health_endpoint(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("SUPABASE_URL", "")
+    monkeypatch.setenv("SUPABASE_ANON_KEY", "")
+    monkeypatch.setenv("SUPABASE_SERVICE_ROLE_KEY", "")
     get_settings.cache_clear()
-    app = create_app()
-    client = TestClient(app)
-    resp = client.get("/health")
-    assert resp.status_code == 200
-    body = resp.json()
-    assert body["status"] == "ok"
-    assert body["database_backend"] == "memory"
-    assert set(body["configured_providers"].keys()) == {"groq", "nvidia_nim", "anthropic"}
+    reset_db(None)
+    try:
+        app = create_app()
+        client = TestClient(app)
+        resp = client.get("/health")
+        assert resp.status_code == 200
+        body = resp.json()
+        assert body["status"] == "ok"
+        assert body["database_backend"] == "memory"
+        assert set(body["configured_providers"].keys()) == {"groq", "nvidia_nim", "anthropic"}
+    finally:
+        reset_db(None)
+        get_settings.cache_clear()
 
 
 def test_dev_auth_bypass_only_in_development() -> None:

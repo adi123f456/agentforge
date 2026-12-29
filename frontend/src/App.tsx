@@ -1,4 +1,5 @@
 import { BrowserRouter, Route, Routes } from 'react-router-dom';
+import { ErrorBoundary } from './components/ErrorBoundary';
 import { Layout } from './components/Layout';
 import { ApprovalsPage } from './pages/ApprovalsPage';
 import { AutomationsPage } from './pages/AutomationsPage';
@@ -17,17 +18,19 @@ export function App() {
   return (
     <BrowserRouter>
       <Layout>
-        <Routes>
-          <Route path="/" element={<HomePage />} />
-          <Route path="/documents" element={<DocumentsPage />} />
-          <Route path="/chat" element={<ChatPage />} />
-          <Route path="/cost" element={<CostPage />} />
-          <Route path="/traces" element={<TracesPage />} />
-          <Route path="/approvals" element={<ApprovalsPage />} />
-          <Route path="/evals" element={<EvalsPage />} />
-          <Route path="/debate" element={<DebatePage />} />
-          <Route path="/automations" element={<AutomationsPage />} />
-        </Routes>
+        <ErrorBoundary>
+          <Routes>
+            <Route path="/" element={<HomePage />} />
+            <Route path="/documents" element={<DocumentsPage />} />
+            <Route path="/chat" element={<ChatPage />} />
+            <Route path="/cost" element={<CostPage />} />
+            <Route path="/traces" element={<TracesPage />} />
+            <Route path="/approvals" element={<ApprovalsPage />} />
+            <Route path="/evals" element={<EvalsPage />} />
+            <Route path="/debate" element={<DebatePage />} />
+            <Route path="/automations" element={<AutomationsPage />} />
+          </Routes>
+        </ErrorBoundary>
       </Layout>
     </BrowserRouter>
   );

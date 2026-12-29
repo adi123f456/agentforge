@@ -30,6 +30,7 @@ import {
 } from '../components/chat/ApprovalBanner';
 import { StepTimeline } from '../components/chat/StepTimeline';
 import { ToolsPanel } from '../components/chat/ToolsPanel';
+import { parseFriendlyError, StatusBanner } from '../components/StatusBanner';
 
 interface ChatEntry {
   id: string;
@@ -260,11 +261,11 @@ export default function ChatPage() {
           content: prev.content || 'Streaming stopped by user.',
         }));
       } else {
-        const message = err instanceof Error ? err.message : 'Unable to reach agent stream endpoint.';
+        const friendly = parseFriendlyError(err, 'Unable to reach agent stream endpoint.');
         updateAssistantMessage(assistantMsgId, (prev) => ({
           ...prev,
           status: 'error',
-          error: message,
+          error: `${friendly.title}: ${friendly.message}`,
         }));
       }
     } finally {
@@ -281,7 +282,7 @@ export default function ChatPage() {
   };
 
   return (
-    <div className="mx-auto flex h-[calc(100vh-4rem)] max-w-7xl flex-col gap-4">
+    <div className="mx-auto flex min-h-[calc(100vh-8rem)] max-w-7xl flex-col gap-4 lg:h-[calc(100vh-8rem)]">
       <header className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="flex items-center gap-2 text-2xl font-bold tracking-tight text-zinc-50">
@@ -342,7 +343,7 @@ export default function ChatPage() {
       </header>
 
       <div className="grid min-h-0 flex-1 grid-cols-1 gap-4 lg:grid-cols-12">
-        <section className="forge-card flex min-h-0 flex-col overflow-hidden lg:col-span-8">
+        <section className="forge-card flex min-h-[420px] min-w-0 flex-col overflow-hidden lg:col-span-8 lg:min-h-0">
           <div className="flex-1 space-y-4 overflow-y-auto p-4">
             {messages.length === 0 ? (
               <div className="flex h-full flex-col items-center justify-center py-8 text-center">
@@ -403,11 +404,7 @@ export default function ChatPage() {
 
                         {msg.approval && <ApprovalBanner notice={msg.approval} />}
 
-                        {msg.error && (
-                          <div className="rounded-lg border border-red-500/40 bg-red-500/10 px-3.5 py-2.5 text-xs text-red-200">
-                            {msg.error}
-                          </div>
-                        )}
+                        {msg.error && <StatusBanner error={msg.error} compact />}
 
                         {msg.content && (
                           <div className="rounded-xl border border-zinc-800/80 bg-surface-950/70 px-4 py-3 text-sm leading-relaxed text-zinc-100">
@@ -445,14 +442,14 @@ export default function ChatPage() {
 
           <form
             onSubmit={handleSubmit}
-            className="flex items-center gap-2 border-t border-zinc-800/80 bg-surface-950/70 p-3"
+            className="flex flex-col gap-2 border-t border-zinc-800/80 bg-surface-950/70 p-3 sm:flex-row sm:items-center"
           >
             <input
               type="text"
               value={input}
               onChange={(e) => setInput(e.target.value)}
               placeholder="Ask the agent to calculate, search docs, read DB, search web, or draft an email..."
-              className="forge-input flex-1"
+              className="forge-input min-w-0 flex-1"
               disabled={isStreaming}
             />
             {isStreaming ? (

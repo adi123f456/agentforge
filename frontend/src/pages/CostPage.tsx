@@ -13,6 +13,7 @@ import { CostLogTable } from '../components/cost/CostLogTable';
 import { PromptRouterTester } from '../components/cost/PromptRouterTester';
 import { ProviderHealthCards } from '../components/cost/ProviderHealthCards';
 import { SpendCharts } from '../components/cost/SpendCharts';
+import { StatusBanner } from '../components/StatusBanner';
 import type {
   DetailedCostSummary,
   DetailedProviderHealth,
@@ -34,7 +35,7 @@ export function CostPage() {
   });
   const [providers, setProviders] = useState<DetailedProviderHealth[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<unknown>(null);
 
   const loadDashboard = useCallback(async (signal?: AbortSignal) => {
     setLoading(true);
@@ -53,7 +54,7 @@ export function CostPage() {
       setProviders(healthData);
     } catch (err: unknown) {
       if (signal?.aborted) return;
-      setError(err instanceof Error ? err.message : 'Failed to load cost analytics.');
+      setError(err);
     } finally {
       if (!signal?.aborted) {
         setLoading(false);
@@ -114,10 +115,8 @@ export function CostPage() {
         </div>
       </header>
 
-      {error && (
-        <div className="rounded-lg border border-rose-500/30 bg-rose-500/10 px-4 py-3 text-xs text-rose-300">
-          {error}
-        </div>
+      {error !== null && (
+        <StatusBanner error={error} onRetry={() => void loadDashboard()} />
       )}
 
       <CostKpiCards summary={summary} loading={loading} days={days} />

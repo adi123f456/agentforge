@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import json
 
 import pytest
@@ -118,6 +119,8 @@ async def test_runner_regression_detection_true_and_false() -> None:
     assert run1.summary["regression_detected"] is False
     assert run1.scores.overall > 0.8
 
+    await asyncio.sleep(0.02)
+
     # Second good run: no drop -> regression_detected=False
     run2 = await run_evaluation(
         EvalRunRequest(dataset_name="custom_reg", model_tier=ModelTier.SMALL, cases=cases),
@@ -130,6 +133,8 @@ async def test_runner_regression_detection_true_and_false() -> None:
     assert run2.summary["regression_detected"] is False
     assert run2.summary["previous_run_id"] == run1.id
     assert run2.summary["regression_delta"] == 0.0
+
+    await asyncio.sleep(0.02)
 
     # Third bad run: sharp drop > 0.05 -> regression_detected=True
     run3 = await run_evaluation(

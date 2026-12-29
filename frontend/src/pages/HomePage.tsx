@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   Activity,
@@ -9,6 +9,8 @@ import {
   Database,
   FileText,
   FlaskConical,
+  Loader2,
+  RefreshCw,
   Scale,
   ServerOff,
   ShieldCheck,
@@ -17,6 +19,7 @@ import {
 } from 'lucide-react';
 import { api } from '../lib/api';
 import type { HealthResponse } from '../types/api';
+import { StatusBanner } from '../components/StatusBanner';
 
 interface CapabilityCard {
   title: string;
@@ -87,22 +90,30 @@ const CAPABILITIES: CapabilityCard[] = [
 
 export function HomePage() {
   const [health, setHealth] = useState<HealthResponse | null>(null);
-  const [healthError, setHealthError] = useState<string | null>(null);
+  const [healthLoading, setHealthLoading] = useState(true);
+  const [healthError, setHealthError] = useState<unknown>(null);
+
+  const loadHealth = useCallback(async (signal?: AbortSignal) => {
+    setHealthLoading(true);
+    setHealthError(null);
+    try {
+      const data = await api.health(signal);
+      setHealth(data);
+    } catch (err: unknown) {
+      if (signal?.aborted) return;
+      setHealthError(err);
+    } finally {
+      if (!signal?.aborted) {
+        setHealthLoading(false);
+      }
+    }
+  }, []);
 
   useEffect(() => {
     const controller = new AbortController();
-    api
-      .health(controller.signal)
-      .then((data) => {
-        setHealth(data);
-        setHealthError(null);
-      })
-      .catch((err: unknown) => {
-        if (controller.signal.aborted) return;
-        setHealthError(err instanceof Error ? err.message : 'Backend unreachable');
-      });
+    void loadHealth(controller.signal);
     return () => controller.abort();
-  }, []);
+  }, [loadHealth]);
 
   const configuredCount = health
     ? Object.values(health.configured_providers).filter(Boolean).length
@@ -130,24 +141,47 @@ export function HomePage() {
               <CheckCircle2 className="h-3.5 w-3.5" />
               API Online ({health.version})
             </span>
+          ) : healthLoading ? (
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-zinc-700 bg-surface-900 px-3 py-1 text-xs font-medium text-zinc-300">
+              <Loader2 className="h-3.5 w-3.5 animate-spin text-accent" />
+              Checking API...
+            </span>
           ) : (
             <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-500/30 bg-amber-500/10 px-3 py-1 text-xs font-medium text-amber-300">
               <ServerOff className="h-3.5 w-3.5" />
-              {healthError ? 'API Offline' : 'Checking API...'}
+              API Offline
             </span>
           )}
+          <button
+            type="button"
+            onClick={() => void loadHealth()}
+            disabled={healthLoading}
+            className="forge-btn-ghost px-2.5 py-1 text-xs"
+            aria-label="Refresh API status"
+          >
+            <RefreshCw className={`h-3.5 w-3.5 ${healthLoading ? 'animate-spin' : ''}`} />
+            Refresh
+          </button>
         </div>
       </section>
 
-      <section className="grid gap-4 sm:grid-cols-3">
+      {healthError !== null && (
+        <StatusBanner error={healthError} onRetry={() => void loadHealth()} />
+      )}
+
+      <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         <div className="forge-card p-5">
           <div className="flex items-center justify-between text-xs font-medium uppercase tracking-wider text-zinc-500">
             <span>Database Backend</span>
             <Database className="h-4 w-4 text-zinc-400" />
           </div>
-          <p className="mt-3 font-mono text-xl font-semibold text-zinc-100">
-            {health ? health.database_backend : '—'}
-          </p>
+          {healthLoading && !health ? (
+            <div className="mt-3 h-7 w-24 animate-pulse rounded bg-zinc-800/80" />
+          ) : (
+            <p className="mt-3 font-mono text-xl font-semibold text-zinc-100">
+              {health ? health.database_backend : '—'}
+            </p>
+          )}
           <p className="mt-1 text-xs text-zinc-500">
             Dual-mode Supabase pgvector or local in-memory store
           </p>
@@ -158,22 +192,30 @@ export function HomePage() {
             <span>Configured Providers</span>
             <Coins className="h-4 w-4 text-zinc-400" />
           </div>
-          <p className="mt-3 font-mono text-xl font-semibold text-zinc-100">
-            {health ? `${configuredCount} / ${totalProviders}` : '—'}
-          </p>
+          {healthLoading && !health ? (
+            <div className="mt-3 h-7 w-20 animate-pulse rounded bg-zinc-800/80" />
+          ) : (
+            <p className="mt-3 font-mono text-xl font-semibold text-zinc-100">
+              {health ? `${configuredCount} / ${totalProviders}` : '—'}
+            </p>
+          )}
           <p className="mt-1 text-xs text-zinc-500">
             Groq (small) · NVIDIA NIM (mid) · Claude (large)
           </p>
         </div>
 
-        <div className="forge-card p-5">
+        <div className="forge-card p-5 sm:col-span-2 lg:col-span-1">
           <div className="flex items-center justify-between text-xs font-medium uppercase tracking-wider text-zinc-500">
             <span>Environment</span>
             <Activity className="h-4 w-4 text-zinc-400" />
           </div>
-          <p className="mt-3 font-mono text-xl font-semibold text-zinc-100">
-            {health ? health.environment : '—'}
-          </p>
+          {healthLoading && !health ? (
+            <div className="mt-3 h-7 w-28 animate-pulse rounded bg-zinc-800/80" />
+          ) : (
+            <p className="mt-3 font-mono text-xl font-semibold text-zinc-100">
+              {health ? health.environment : '—'}
+            </p>
+          )}
           <p className="mt-1 text-xs text-zinc-500">
             Secrets strictly sourced from backend <code className="font-mono">.env</code>
           </p>
@@ -181,12 +223,12 @@ export function HomePage() {
       </section>
 
       <section className="space-y-4">
-        <div className="flex items-center justify-between">
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="text-lg font-semibold text-zinc-100">Platform Capabilities</h2>
           <span className="text-xs text-zinc-500">8 modules mapped to Stage 1 domains</span>
         </div>
 
-        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
           {CAPABILITIES.map(({ title, description, to, icon: Icon, domain }) => (
             <Link
               key={to}

@@ -1,6 +1,30 @@
 # AgentForge — Senior & Staff AI Engineering Interview Notes
 
-Twenty realistic system-design, reliability, security, and evaluation interview questions with concrete answers grounded in AgentForge's actual implementation, trade-offs, and file paths.
+Thirty realistic system-design, reliability, security, and evaluation interview questions with concrete answers grounded in AgentForge's actual implementation, trade-offs, and file paths—plus a 2-minute architecture walkthrough and a "What would you improve next?" playbook.
+
+---
+
+## Walk Me Through Your Architecture in 2 Minutes
+
+> "AgentForge is a modular FastAPI + React + Supabase platform structured around a strict Stage 0 contract (`backend/app/core/schemas.py` mirrored in `frontend/src/types/api.ts`) and 7 independent domain packages.
+>
+> Every request enters through our observability middleware (`backend/app/observability/middleware.py`), which attaches an `X-Request-ID`, enforces a sliding-window rate limit, and converts errors into redacted `ApiError` JSON. Authentication (`app/core/auth.py`) is fail-closed via Supabase Bearer JWTs, with an explicit dev-only bypass when `APP_ENV=development` and `DEV_AUTH_BYPASS=true`.
+>
+> Behind auth, all LLM calls go through one async `LLMClient` (`app/llm/base.py`) supporting `small` (Groq), `mid` (NVIDIA NIM), and `large` (Anthropic Claude), plus `generate_structured()` (`app/llm/structured.py`) which enforces Pydantic v2 schemas with up to 3 error-feedback retries.
+>
+> Persistence uses a dual-mode `DatabaseBackend` (`app/core/database.py`): an in-memory store for zero-key local dev and tests, or Supabase Postgres with `pgvector` HNSW indexes, `tsvector` GIN indexes, and `auth.uid()` Row Level Security across all 11 tables.
+>
+> On top of that foundation sit the 7 domains: (1) **Hybrid RAG** with RRF (`k=60`), prompt-injection scanning, `<untrusted_document_context>` delimiting, and claim-level grounding; (2) **Streaming ReAct** with an explicit tool allowlist, AST-only calculator, and `A-B-A-B` loop detection; (3) **HITL Approvals** persisting `paused_state` JSONB in Postgres so runs survive restarts; (4) **Cost Router** classifying prompt difficulty and tracking savings against an always-Claude baseline with 3-failure circuit breakers; (5) **Observability** with nested span waterfalls, recursive secret redaction, and optional Langfuse export; (6) **Memory** combining sliding-window compaction with recency/importance-weighted semantic recall; and (7) **Evals, Debate & Automations**, featuring LLM-as-judge regression checks, proponent/opponent/judge debates, and HMAC-verified, `idempotency_key`-deduplicated lead workflows."
+
+---
+
+## What Would You Improve Next?
+
+1. **Move in-memory state to Redis for multi-replica horizontal scaling**: Today, `RateLimitMiddleware` buckets, `ProviderHealthTracker` circuit breakers, and `_AUTOMATION_OWNERS` live in single-process memory. Backing them with Redis lets multiple FastAPI/uvicorn workers share limits and circuit state.
+2. **Enable dense neural embeddings in production**: The default 384-dim signed feature-hash embedder (`backend/app/rag/embeddings.py`) is zero-dependency and fast, but weak on synonyms and cross-lingual queries. Wiring `EMBEDDING_API_URL` to a hosted 384-dim embedding model upgrades semantic recall without changing the Postgres schema.
+3. **Offload long-running tasks to a durable worker queue**: Ingestion of large PDFs, multi-case eval runs, and cron-triggered DAG workflows currently run inside request/in-process async flows. Moving them to Temporal, Celery, or Redis Streams adds durable retries, backpressure, and true cron scheduling.
+4. **Upgrade SSE streaming to token-by-token upstream streaming**: `/api/agents/stream` currently streams step/tool/final-token events cleanly, but waits for each provider's `LLMClient.generate()` completion rather than piping raw provider SSE chunks.
+5. **Expand adversarial red-team & live Postgres CI**: Add automated prompt-injection fuzzing to `evals/datasets/` and run `001_initial_schema.sql` RLS/RPC integration tests against a real ephemeral Postgres/pgvector container in CI.
 
 ---
 
@@ -120,3 +144,55 @@ Twenty realistic system-design, reliability, security, and evaluation interview 
   2. **Shared state for middleware & breakers**: Move `RateLimitMiddleware` buckets, `ProviderHealthTracker` circuit breakers, and `_AUTOMATION_OWNERS` webhook lookup out of process memory into Redis / Postgres so multiple FastAPI replicas stay consistent.
   3. **Async worker queue for automations & evals**: Move long-running DAG steps, PDF ingestion, and multi-case eval runs off the HTTP request lifecycle onto a durable queue (Temporal, Celery, or Redis Streams) with dead-letter queues and real cron scheduling.
   4. **Strict automated security & load evals**: Add adversarial prompt-injection red-team suites to `evals/datasets/`, cross-tenant RLS integration tests against real Postgres, and streaming backpressure/load tests for `/api/agents/stream`.
+
+---
+
+## 21. Why distinguish Postgres error codes `23505` and `23503` on HTTP `409` in `SupabaseDatabase`?
+
+- **Answer**: PostgREST maps multiple constraint violations to HTTP `409 Conflict`. Treating every `409` as an idempotency collision would silently swallow foreign-key errors (`23503`) as `DuplicateRecordError`, causing callers like the automation engine to falsely return `"replayed"` instead of surfacing a real referential-integrity bug.
+- **In AgentForge**: `SupabaseDatabase._raise_for_status()` inspects the Postgres error code—raising `DuplicateRecordError` specifically for `23505` (unique violation) and `DatabaseError` for `23503` (FK violation) or other conflicts.
+
+## 22. How do you handle free-tier LLM `429` rate limits, `502/503/504` cold starts, and timeouts cleanly?
+
+- **Answer**: Classify transient upstream failures as `retryable=True`, parse `Retry-After` headers when available, scrub any sensitive headers/tokens from error strings, and surface actionable guidance to both the fallback router and the frontend UI.
+- **In AgentForge**: `backend/app/llm/providers.py` (`_parse_retry_after`, `_build_http_error`, `_build_timeout_error`) marks `408`, `429`, `500`, `502`, `503`, `504`, and `httpx.TimeoutException` as `retryable=True` with `redact_text`-scrubbed messages, while `401`/`403` fail fast. On the UI, `frontend/src/components/StatusBanner.tsx` detects 429s and cold-start timeouts and renders user-friendly retry banners.
+
+## 23. Why does `db_read` in the ReAct toolset strip fields and block the `users` table even though it's already scoped by `user_id`?
+
+- **Answer**: Least privilege and defense in depth. Even within a user's own rows, an LLM agent should never read `webhook_secret`, `embedding` vectors (huge token waste), or credential-like fields (`password_hash`, `api_key`, `access_token`), because those values could enter the LLM context window and leak into tool outputs or traces.
+- **In AgentForge**: `backend/app/react/tools.py` restricts `db_read` to 9 `READABLE_TABLES` (excluding `users`) and strips `_SENSITIVE_FIELD_NAMES` from every returned record.
+
+## 24. How do you prevent Cross-Origin browsers from dropping custom rate-limit or idempotency headers?
+
+- **Answer**: Browsers hide non-CORS-safelisted response headers (`X-Request-ID`, `X-RateLimit-Limit`, `X-RateLimit-Remaining`, `X-RateLimit-Reset`, `X-Idempotency-Replayed`) from `fetch()` unless the backend explicitly lists them in `Access-Control-Expose-Headers` **and** CORS middleware wraps the rate-limiter/error handlers.
+- **In AgentForge**: `backend/app/main.py` calls `install_observability(app)` *before* `app.add_middleware(CORSMiddleware, ...)` so Starlette's LIFO execution wraps rate-limit 429s in CORS headers, and `RateLimitMiddleware` emits `X-RateLimit-Reset` on both `200` and `429` responses.
+
+## 25. Why use deterministic UUIDv5 IDs in `scripts/seed.py`?
+
+- **Answer**: Random `uuid4()` IDs make seed scripts non-idempotent—running `seed.py` twice would duplicate documents, chunks, leads, and traces. Deterministic `uuid5` derived from `(namespace, user_id, stable_key)` guarantees repeated runs skip existing records cleanly (`inserted=0, skipped=33`) across both `InMemoryDatabase` and live Supabase.
+- **In AgentForge**: `scripts/seed.py` reuses the real ingestion, embedding, and security modules (`app.rag.ingestion`, `app.memory.embeddings`) with deterministic UUIDv5 keys.
+
+## 26. How does `generate_structured()` handle models that wrap JSON in markdown fences or prose?
+
+- **Answer**: Even with `"Return ONLY JSON"`, smaller open-weights models frequently emit ` ```json ... ``` ` blocks or introductory prose. Failing on the first fence wastes a full retry round-trip.
+- **In AgentForge**: `strip_code_fences()` in `backend/app/llm/structured.py` extracts fenced JSON first, then falls back to slicing between outermost `{ ... }` or `[ ... ]` before calling `response_model.model_validate_json()`. Only genuine syntax/schema errors trigger an error-feedback retry.
+
+## 27. Why enforce a single schema source of truth (`schemas.py` + `types/api.ts`) across 7 parallel domain modules?
+
+- **Answer**: In multi-module systems, drift between backend Pydantic models and frontend TypeScript interfaces—or subtle field renames between RAG, ReAct, and Observability—breaks integration late. Locking Stage 0 contracts (`backend/app/core/schemas.py`, `frontend/src/types/api.ts`, `docs/API.md`) before domain work lets all 7 modules integrate cleanly with zero adapter glue.
+- **In AgentForge**: All 40 paths / 49 OpenAPI operations wired into `main.py` share one schema contract, verified end-to-end by `backend/tests/integration/test_full_app_e2e.py`.
+
+## 28. Why does `EvalRunner` promote `SMALL` to `MID` when acting as an LLM-as-judge?
+
+- **Answer**: Using the same small model to both generate an answer and judge its own correctness introduces self-preference bias and weak error detection on subtle grounding mistakes.
+- **In AgentForge**: `backend/app/evals/runner.py` (`_resolve_judge_tier`) automatically promotes `ModelTier.SMALL` to `ModelTier.MID` for judging, while keeping `MID` and `LARGE` as-is and falling back to `_score_lexical_fallback` when offline.
+
+## 29. How does `supabase/migrations/001_initial_schema.sql` avoid N+1 round-trips during hybrid RAG retrieval?
+
+- **Answer**: Instead of fetching top-K vector rows and top-K full-text rows over HTTP to Python and fusing there, pushing both CTEs into one PostgreSQL function (`match_chunks_hybrid`) using the HNSW `vector(384)` index and `tsv` GIN index computes RRF (`1 / (rrf_k + rank)`) inside Postgres in a single PostgREST RPC call.
+- **In AgentForge**: `retrieval.py` delegates to `db.hybrid_search()` (`match_chunks_hybrid`) on Supabase and uses `reciprocal_rank_fusion()` over `InMemoryDatabase` locally.
+
+## 30. How do you ensure test suites never accidentally pass locally because of `.env` or fail in CI without `.env`?
+
+- **Answer**: Isolate environment-sensitive tests explicitly. A `/health` test that asserts `database_backend == "memory"` will fail on a developer machine whose `.env` points to Supabase, and timestamp-ordered tests can tie on fast Windows clocks (`created_at` microsecond collisions).
+- **In AgentForge**: `backend/tests/core/test_auth_health.py` and `backend/tests/evals/test_runner_and_debate.py` isolate env/timestamps, and `backend/tests/integration/test_phase1_regressions.py` audits `.gitignore` and tracked files to ensure no real `nvapi-`, `gsk_`, or `sk-ant-` keys ever enter git.

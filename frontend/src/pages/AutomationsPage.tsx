@@ -8,7 +8,6 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import {
-  AlertCircle,
   History,
   Play,
   Plus,
@@ -20,6 +19,7 @@ import {
   Workflow,
 } from 'lucide-react';
 import { api } from '../lib/api';
+import { StatusBanner } from '../components/StatusBanner';
 import type {
   AutomationCreateRequest,
   AutomationRecord,
@@ -39,7 +39,7 @@ export function AutomationsPage() {
   const [activeTab, setActiveTab] = useState<ActiveTab>('workflows');
   const [automations, setAutomations] = useState<AutomationRecord[]>([]);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<unknown>(null);
   const [creatingTemplate, setCreatingTemplate] = useState(false);
 
   const [showBuilder, setShowBuilder] = useState(false);
@@ -58,7 +58,7 @@ export function AutomationsPage() {
       );
       setAutomations(res.items);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to load automations.');
+      setError(err);
     } finally {
       setLoading(false);
     }
@@ -79,9 +79,7 @@ export function AutomationsPage() {
       setAutomations((prev) => [created, ...prev]);
       setActiveTab('workflows');
     } catch (err) {
-      setError(
-        err instanceof Error ? err.message : 'Failed to create Lead Research template workflow.',
-      );
+      setError(err);
     } finally {
       setCreatingTemplate(false);
     }
@@ -95,7 +93,7 @@ export function AutomationsPage() {
       if (historyTarget?.id === automation.id) setHistoryTarget(null);
       if (triggerTarget?.id === automation.id) setTriggerTarget(null);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to delete automation.');
+      setError(err);
     }
   };
 
@@ -151,7 +149,7 @@ export function AutomationsPage() {
       </header>
 
       {/* Tabs */}
-      <div className="flex items-center gap-2 border-b border-zinc-800/80">
+      <div className="flex items-center gap-2 overflow-x-auto border-b border-zinc-800/80">
         <button
           type="button"
           onClick={() => setActiveTab('workflows')}
@@ -182,11 +180,8 @@ export function AutomationsPage() {
         </button>
       </div>
 
-      {error && (
-        <div className="flex items-center gap-2 rounded-lg border border-rose-500/30 bg-rose-500/10 px-4 py-3 text-xs text-rose-200">
-          <AlertCircle className="h-4 w-4 shrink-0" />
-          {error}
-        </div>
+      {error !== null && (
+        <StatusBanner error={error} onRetry={() => void fetchAutomations()} />
       )}
 
       {activeTab === 'workflows' ? (

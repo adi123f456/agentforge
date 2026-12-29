@@ -16,6 +16,7 @@ import httpx
 from app.core.config import Settings
 from app.core.schemas import LLMRequest, LLMResponse, ModelTier, TokenUsage
 from app.llm.base import LLMProvider, ProviderError
+from app.observability.redaction import redact_text
 
 # USD per 1M tokens (input_per_1m, output_per_1m). Free-tier quotas apply in practice;
 # these rates represent list-price equivalents for cost-savings analytics.
@@ -55,6 +56,83 @@ def calculate_cost_usd(
 
 def _is_retryable_status(status_code: int) -> bool:
     return status_code in {408, 429, 500, 502, 503, 504}
+
+
+def _parse_retry_after(headers: httpx.Headers) -> int | None:
+    """Parse numeric `Retry-After` seconds from response headers when present."""
+    raw = (headers.get("retry-after") or "").strip()
+    if not raw:
+        return None
+    try:
+        seconds = float(raw)
+    except ValueError:
+        return None
+    if seconds <= 0:
+        return None
+    return max(1, int(round(seconds)))
+
+
+def _build_http_error(provider_name: str, response: httpx.Response) -> ProviderError:
+    """Build a sanitized, actionable `ProviderError` from an HTTP error response."""
+    status_code = response.status_code
+    retryable = _is_retryable_status(status_code)
+    retry_after = _parse_retry_after(response.headers)
+    retry_hint = f" Retry after {retry_after}s." if retry_after is not None else ""
+
+    if status_code == 429:
+        message = (
+            f"{provider_name} rate limit reached (HTTP 429).{retry_hint} "
+            "Falling back or try again shortly."
+        )
+    elif status_code in {502, 503, 504}:
+        message = (
+            f"{provider_name} is temporarily unavailable or warming up (HTTP {status_code})."
+            f"{retry_hint} Try again shortly."
+        )
+    elif status_code == 408:
+        message = (
+            f"{provider_name} request timed out (HTTP 408).{retry_hint} Try again shortly."
+        )
+    elif status_code in {401, 403}:
+        message = (
+            f"{provider_name} authentication failed (HTTP {status_code}). "
+            "Check your API key configuration."
+        )
+    else:
+        message = f"{provider_name} returned HTTP {status_code}."
+
+    return ProviderError(
+        message,
+        provider=provider_name,
+        status_code=status_code,
+        retryable=retryable,
+        details=redact_text(response.text[:500]),
+    )
+
+
+def _build_timeout_error(
+    provider_name: str, timeout_seconds: float, exc: httpx.TimeoutException
+) -> ProviderError:
+    """Build a retryable `ProviderError` for upstream timeouts (e.g. free-tier cold starts)."""
+    return ProviderError(
+        f"{provider_name} request timed out after {timeout_seconds:g}s "
+        "(possible free-tier cold start or high load). Try again or use a fallback model.",
+        provider=provider_name,
+        status_code=408,
+        retryable=True,
+        details=redact_text(str(exc)),
+    )
+
+
+def _build_network_error(provider_name: str, exc: httpx.HTTPError) -> ProviderError:
+    """Build a sanitized, retryable `ProviderError` for transport/network failures."""
+    safe_err = redact_text(str(exc))
+    return ProviderError(
+        f"{provider_name} network error: {safe_err}",
+        provider=provider_name,
+        retryable=True,
+        details=safe_err,
+    )
 
 
 class _OpenAICompatibleProvider(LLMProvider):
@@ -120,31 +198,14 @@ class _OpenAICompatibleProvider(LLMProvider):
             async with httpx.AsyncClient(timeout=self._timeout, transport=self._transport) as client:
                 response = await client.post(url, headers=headers, json=payload)
         except httpx.TimeoutException as exc:
-            raise ProviderError(
-                f"{self.provider_name} request timed out after {self._timeout}s.",
-                provider=self.provider_name,
-                status_code=408,
-                retryable=True,
-                details=str(exc),
-            ) from exc
+            raise _build_timeout_error(self.provider_name, self._timeout, exc) from exc
         except httpx.HTTPError as exc:
-            raise ProviderError(
-                f"{self.provider_name} network error: {exc}",
-                provider=self.provider_name,
-                retryable=True,
-                details=str(exc),
-            ) from exc
+            raise _build_network_error(self.provider_name, exc) from exc
 
         latency_ms = round((time.perf_counter() - start) * 1000.0, 2)
 
         if response.status_code >= 400:
-            raise ProviderError(
-                f"{self.provider_name} returned HTTP {response.status_code}.",
-                provider=self.provider_name,
-                status_code=response.status_code,
-                retryable=_is_retryable_status(response.status_code),
-                details=response.text[:500],
-            )
+            raise _build_http_error(self.provider_name, response)
 
         data = response.json()
         choices = data.get("choices") or []
@@ -286,31 +347,14 @@ class AnthropicProvider(LLMProvider):
             async with httpx.AsyncClient(timeout=self._timeout, transport=self._transport) as client:
                 response = await client.post(url, headers=headers, json=payload)
         except httpx.TimeoutException as exc:
-            raise ProviderError(
-                f"anthropic request timed out after {self._timeout}s.",
-                provider=self.provider_name,
-                status_code=408,
-                retryable=True,
-                details=str(exc),
-            ) from exc
+            raise _build_timeout_error(self.provider_name, self._timeout, exc) from exc
         except httpx.HTTPError as exc:
-            raise ProviderError(
-                f"anthropic network error: {exc}",
-                provider=self.provider_name,
-                retryable=True,
-                details=str(exc),
-            ) from exc
+            raise _build_network_error(self.provider_name, exc) from exc
 
         latency_ms = round((time.perf_counter() - start) * 1000.0, 2)
 
         if response.status_code >= 400:
-            raise ProviderError(
-                f"anthropic returned HTTP {response.status_code}.",
-                provider=self.provider_name,
-                status_code=response.status_code,
-                retryable=_is_retryable_status(response.status_code),
-                details=response.text[:500],
-            )
+            raise _build_http_error(self.provider_name, response)
 
         data = response.json()
         blocks = data.get("content") or []

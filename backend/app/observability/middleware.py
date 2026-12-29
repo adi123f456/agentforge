@@ -158,7 +158,7 @@ class RateLimitMiddleware(BaseHTTPMiddleware):
         return f"ip:{_extract_client_ip(request)}"
 
     async def _check_and_record(self, key: str) -> tuple[bool, int, int]:
-        """Return (allowed, remaining, retry_after_seconds)."""
+        """Return (allowed, remaining, reset_seconds)."""
         now = time.monotonic()
         cutoff = now - self.window_seconds
 
@@ -181,22 +181,27 @@ class RateLimitMiddleware(BaseHTTPMiddleware):
 
             bucket.append(now)
             remaining = max(0, self.max_requests - len(bucket))
-            return True, remaining, 0
+            reset_seconds = max(1, int(math.ceil(self.window_seconds - (now - bucket[0]))))
+            return True, remaining, reset_seconds
 
     async def dispatch(self, request: Request, call_next: RequestResponseEndpoint) -> Response:
         if request.method == "OPTIONS" or request.url.path in self.exempt_paths:
             return await call_next(request)
 
         key = self._client_key(request)
-        allowed, remaining, retry_after = await self._check_and_record(key)
+        allowed, remaining, reset_seconds = await self._check_and_record(key)
         if not allowed:
+            unit = "second" if reset_seconds == 1 else "seconds"
             payload = ApiError(
                 code="rate_limit_exceeded",
-                message=f"Rate limit exceeded. Try again in {retry_after} seconds.",
+                message=(
+                    f"Too many requests ({self.max_requests} per {int(self.window_seconds)}s limit). "
+                    f"Please wait {reset_seconds} {unit} and try again."
+                ),
                 details={
                     "limit": self.max_requests,
                     "window_seconds": self.window_seconds,
-                    "retry_after_seconds": retry_after,
+                    "retry_after_seconds": reset_seconds,
                     "request_id": get_request_id(),
                 },
             )
@@ -205,7 +210,7 @@ class RateLimitMiddleware(BaseHTTPMiddleware):
                 extra={
                     "path": request.url.path,
                     "method": request.method,
-                    "retry_after_seconds": retry_after,
+                    "retry_after_seconds": reset_seconds,
                     "rate_limit_key": key,
                 },
             )
@@ -213,16 +218,17 @@ class RateLimitMiddleware(BaseHTTPMiddleware):
                 status_code=429,
                 content=payload.model_dump(),
                 headers={
-                    "Retry-After": str(retry_after),
+                    "Retry-After": str(reset_seconds),
                     "X-RateLimit-Limit": str(self.max_requests),
                     "X-RateLimit-Remaining": "0",
-                    "X-RateLimit-Reset": str(retry_after),
+                    "X-RateLimit-Reset": str(reset_seconds),
                 },
             )
 
         response = await call_next(request)
         response.headers["X-RateLimit-Limit"] = str(self.max_requests)
         response.headers["X-RateLimit-Remaining"] = str(remaining)
+        response.headers["X-RateLimit-Reset"] = str(reset_seconds)
         return response
 
 

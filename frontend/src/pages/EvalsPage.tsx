@@ -27,6 +27,7 @@ import type {
 } from '../types/api';
 import { CaseResultDrawer, type CaseRefinementDetail } from '../components/evals/CaseResultDrawer';
 import { EvalTrendsChart } from '../components/evals/EvalTrendsChart';
+import { EmptyState, LoadingState, StatusBanner } from '../components/StatusBanner';
 
 function pct(value: number | undefined | null): string {
   if (typeof value !== 'number' || Number.isNaN(value)) return '—';
@@ -52,7 +53,7 @@ export function EvalsPage() {
 
   const [loadingInit, setLoadingInit] = useState<boolean>(true);
   const [running, setRunning] = useState<boolean>(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<unknown>(null);
 
   const loadHistory = useCallback(async (datasetName?: string) => {
     const query = datasetName ? `?dataset_name=${encodeURIComponent(datasetName)}` : '';
@@ -82,7 +83,7 @@ export function EvalsPage() {
       })
       .catch((err: unknown) => {
         if (!active) return;
-        setError(err instanceof Error ? err.message : 'Failed to load evaluation datasets.');
+        setError(err);
       })
       .finally(() => {
         if (active) setLoadingInit(false);
@@ -100,7 +101,7 @@ export function EvalsPage() {
     try {
       await loadHistory(name);
     } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : 'Failed to load run history.');
+      setError(err);
     }
   };
 
@@ -118,7 +119,7 @@ export function EvalsPage() {
       setActiveRun(created);
       await loadHistory(selectedDataset);
     } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : 'Evaluation run failed.');
+      setError(err);
     } finally {
       setRunning(false);
     }
@@ -134,7 +135,7 @@ export function EvalsPage() {
       const fetched = await api.get<EvalRunResponse>(`/api/evals/runs/${runId}`);
       setActiveRun(fetched);
     } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : 'Failed to fetch evaluation run.');
+      setError(err);
     }
   };
 
@@ -275,11 +276,16 @@ export function EvalsPage() {
         )}
       </section>
 
-      {error && (
-        <div className="rounded-xl border border-rose-500/30 bg-rose-500/10 px-4 py-3 text-sm text-rose-200">
-          {error}
-        </div>
+      {error !== null && (
+        <StatusBanner
+          error={error}
+          onRetry={() => void (selectedDataset ? loadHistory(selectedDataset) : undefined)}
+        />
       )}
+
+      {loadingInit && datasets.length === 0 ? (
+        <LoadingState label="Loading evaluation datasets and run history..." />
+      ) : null}
 
       {/* Regression Alert Banner */}
       {regressionDetected && (
@@ -446,10 +452,12 @@ export function EvalsPage() {
         </div>
 
         {!activeRun || activeRun.results.length === 0 ? (
-          <div className="p-8 text-center text-sm text-zinc-500">
-            Select a dataset and click <strong className="text-zinc-300">Run Eval</strong> to view
-            case-by-case results.
-          </div>
+          <EmptyState
+            icon={FlaskConical}
+            title="No evaluation results yet"
+            description="Select a dataset above and click Run Eval to view case-by-case rubric scores."
+            className="border-0 bg-transparent shadow-none"
+          />
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full min-w-[680px] text-left text-sm">

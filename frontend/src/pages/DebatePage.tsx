@@ -17,6 +17,7 @@ import { api } from '../lib/api';
 import type { DebateResponse, ModelTier } from '../types/api';
 import { RoundTimelineCard } from '../components/debate/RoundTimelineCard';
 import { VerdictCard } from '../components/debate/VerdictCard';
+import { EmptyState, LoadingState, StatusBanner } from '../components/StatusBanner';
 
 const STARTER_TOPICS = [
   'Should production RAG systems default to strict abstention when context confidence is low?',
@@ -37,7 +38,7 @@ export function DebatePage() {
   const [autoReveal, setAutoReveal] = useState<boolean>(false);
 
   const [loading, setLoading] = useState<boolean>(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<unknown>(null);
 
   useEffect(() => {
     if (!debate || !autoReveal) return;
@@ -81,7 +82,7 @@ export function DebatePage() {
       setRevealedCount(response.rounds.length > 0 ? 1 : 0);
       setAutoReveal(true);
     } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : 'Failed to execute debate.');
+      setError(err);
     } finally {
       setLoading(false);
     }
@@ -250,10 +251,18 @@ export function DebatePage() {
         </div>
       </section>
 
-      {error && (
-        <div className="rounded-xl border border-rose-500/30 bg-rose-500/10 px-4 py-3 text-sm text-rose-200">
-          {error}
-        </div>
+      {error !== null && (
+        <StatusBanner error={error} onRetry={() => void handleStartDebate()} />
+      )}
+
+      {loading && <LoadingState label="Running Proponent vs. Opponent debate rounds..." />}
+
+      {!debate && !loading && error === null && (
+        <EmptyState
+          icon={Scale}
+          title="Ready to debate"
+          description="Configure a topic, number of rounds, and model tiers above, then click Start Debate to generate arguments and a judge verdict."
+        />
       )}
 
       {/* Step-through reveal bar */}
